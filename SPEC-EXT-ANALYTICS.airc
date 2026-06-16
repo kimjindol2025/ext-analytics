@@ -1,0 +1,57 @@
+{
+  "schema": "airc/1.0",
+  "project": "ext-analytics",
+  "description": "Chrome Extension 실험 관리 대시보드 — 앱별 이벤트 트래킹",
+  "port": 40318,
+  "pm2_id": 149,
+  "status": "done",
+  "created": "2026-06-16",
+  "nodes": [
+    {
+      "id": "DONE-001",
+      "type": "fact",
+      "title": "ext-analytics v1.0 완성",
+      "body": "FL v11 + SQLite. POST /analytics/event 이벤트 수집. GET / 대시보드 HTML. 포트 40318, PM2 ID 149.",
+      "tags": ["done", "analytics", "chrome-extension"]
+    },
+    {
+      "id": "ARCH-001",
+      "type": "architecture",
+      "title": "이벤트 스키마",
+      "body": "events 테이블: id(AUTOINCREMENT), app_id TEXT, event TEXT, session TEXT, ts INTEGER. 5이벤트: install/open/panel/briefing/feedback.",
+      "tags": ["sqlite", "schema"]
+    },
+    {
+      "id": "ARCH-002",
+      "type": "architecture",
+      "title": "Chrome 확장 연동",
+      "body": "chrome-ext-factory/generate.js의 trackingCode(appId) 함수로 30개 앱 모두에 자동 주입. host_permissions에 http://localhost/* 추가 필수.",
+      "tags": ["chrome-extension", "factory"]
+    },
+    {
+      "id": "LOCK-001",
+      "type": "lock",
+      "title": "포트 40318 고정",
+      "body": "40310(fx-short), 40311~40315 점유. 40318이 최초 빈 포트. 변경 금지.",
+      "tags": ["port", "pm2"]
+    },
+    {
+      "id": "INSIGHT-001",
+      "type": "insight",
+      "title": "앱은 실험체, 대시보드가 본부",
+      "body": "사용자 분석 도구가 아니라 자기 실험 관리판. 500개 앱이 생겨도 한 대시보드로 어떤 실험이 작동하는지 확인. 감이 아니라 숫자로 판단.",
+      "tags": ["philosophy", "product"]
+    },
+    {
+      "id": "BLOG-001",
+      "type": "reference",
+      "title": "블로그 #1297",
+      "body": "https://blog.dclub.kr/posts/1297 — ext-analytics 완성 기록",
+      "tags": ["blog"]
+    }
+  ],
+  "do_not_recheck": true,
+  "gogs": "https://gogs.dclub.kr/kim/ext-analytics",
+  "entry": "app/server.fl",
+  "stack": ["FreeLang v11", "SQLite", "bootstrap-wrapper.js"]
+}
