@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Extension Analytics — 실험 관리판</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --blue:#2563eb; --green:#16a34a; --red:#dc2626; --yellow:#d97706;
+  --gray:#64748b; --gray-bg:#f8fafc; --border:#e2e8f0; --dark:#1e293b;
+}
+body { font-family:-apple-system,'Noto Sans KR',sans-serif; font-size:13px;
+       background:var(--gray-bg); color:var(--dark); }
+.hd { background:var(--blue); color:white; padding:16px 24px;
+      display:flex; align-items:center; justify-content:space-between; }
+.hd h1 { font-size:18px; font-weight:800; }
+.hd .sub { font-size:12px; opacity:.7; margin-top:2px; }
+.badge { background:rgba(255,255,255,.2); border-radius:6px; padding:4px 10px; font-size:12px; }
+.wrap { max-width:1100px; margin:0 auto; padding:20px 16px; }
+
+/* 요약 카드 */
+.summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:24px; }
+.sc { background:white; border:1px solid var(--border); border-radius:10px; padding:16px; }
+.sc-label { font-size:11px; font-weight:700; color:var(--gray); text-transform:uppercase; margin-bottom:6px; }
+.sc-val { font-size:26px; font-weight:800; color:var(--blue); }
+.sc-sub { font-size:11px; color:var(--gray); margin-top:4px; }
+
+/* 섹션 */
+.sec { background:white; border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
+.sec-title { font-weight:700; font-size:14px; margin-bottom:14px; display:flex; align-items:center; gap:6px; }
+
+/* 앱 테이블 */
+table { width:100%; border-collapse:collapse; }
+th { font-size:11px; color:var(--gray); font-weight:600; padding:6px 8px; text-align:left;
+     border-bottom:2px solid var(--border); white-space:nowrap; }
+td { padding:8px 8px; border-bottom:1px solid var(--border); font-size:12px; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:#f8fafc; }
+.rank { color:var(--gray); font-weight:700; width:30px; }
+.app-name { font-weight:700; }
+.app-id { font-size:11px; color:var(--gray); }
+.num { text-align:right; font-weight:700; }
+.num-blue { color:var(--blue); }
+.num-green { color:var(--green); }
+.num-yellow { color:var(--yellow); }
+.num-red { color:var(--red); }
+.bar-wrap { display:flex; align-items:center; gap:6px; }
+.bar { height:6px; border-radius:3px; background:var(--blue); transition:width .3s; }
+.bar-bg { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+.tag-fb { background:#fee2e2; color:var(--red); font-size:10px; font-weight:700;
+          padding:2px 6px; border-radius:10px; }
+.empty { color:var(--gray); text-align:center; padding:30px; font-size:12px; }
+.ratio { font-size:11px; color:var(--gray); }
+
+/* 탭 */
+.tabs { display:flex; gap:8px; margin-bottom:16px; }
+.tab { padding:6px 14px; border:1px solid var(--border); border-radius:20px;
+       font-size:12px; font-weight:600; cursor:pointer; background:white; color:var(--gray); }
+.tab.active { background:var(--blue); border-color:var(--blue); color:white; }
+
+/* 갱신 버튼 */
+.btn-refresh { background:var(--blue); color:white; border:none; border-radius:8px;
+               padding:7px 14px; font-size:12px; font-weight:700; cursor:pointer; }
+.btn-refresh:hover { filter:brightness(1.1); }
+.last-updated { font-size:11px; color:var(--gray); }
+
+/* 스파크라인 */
+.spark { display:flex; align-items:flex-end; gap:2px; height:24px; }
+.spark-bar { width:4px; border-radius:2px 2px 0 0; background:var(--blue); opacity:.7; min-height:2px; }
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <div>
+    <h1>🔬 Extension Analytics</h1>
+    <div class="sub">앱은 실험체, 여기가 본부</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span class="badge" id="lastUpdated">로딩중...</span>
+    <button class="btn-refresh" onclick="load()">새로고침</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- 요약 -->
+  <div class="summary" id="summary">
+    <div class="sc"><div class="sc-label">총 앱</div><div class="sc-val" id="s-apps">—</div></div>
+    <div class="sc"><div class="sc-label">총 이벤트</div><div class="sc-val" id="s-events">—</div></div>
+    <div class="sc"><div class="sc-label">총 설치</div><div class="sc-val" id="s-installs">—</div></div>
+    <div class="sc"><div class="sc-label">실사용(open)</div><div class="sc-val" id="s-opens">—</div></div>
+    <div class="sc"><div class="sc-label">피드백</div><div class="sc-val num-red" id="s-feedbacks">—</div></div>
+  </div>
+
+  <!-- 탭 -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('all',this)">전체</button>
+    <button class="tab" onclick="showTab('install',this)">▼ 설치순</button>
+    <button class="tab" onclick="showTab('open',this)">▼ 사용순</button>
+    <button class="tab" onclick="showTab('feedback',this)">피드백 있는 것</button>
+  </div>
+
+  <!-- 앱 테이블 -->
+  <div class="sec">
+    <div class="sec-title">📊 앱별 현황</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>앱</th>
+          <th class="num">설치</th>
+          <th class="num">열기</th>
+          <th class="num">패널</th>
+          <th class="num">브리핑</th>
+          <th class="num">피드백</th>
+          <th>설치→사용률</th>
+          <th>마지막</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let allData = [];
+let currentTab = 'all';
+
+async function load() {
+  try {
+    const r = await fetch('/analytics/dashboard');
+    const d = await r.json();
+    allData = d.all || [];
+
+    // 요약
+    const total = d.total_events || 0;
+    const inst  = allData.reduce((s,a) => s + (a.installs||0), 0);
+    const opens = allData.reduce((s,a) => s + (a.opens||0), 0);
+    const fbs   = allData.reduce((s,a) => s + (a.feedbacks||0), 0);
+    document.getElementById('s-apps').textContent     = d.total_apps || 0;
+    document.getElementById('s-events').textContent   = total.toLocaleString();
+    document.getElementById('s-installs').textContent = inst.toLocaleString();
+    document.getElementById('s-opens').textContent    = opens.toLocaleString();
+    document.getElementById('s-feedbacks').textContent= fbs;
+    document.getElementById('lastUpdated').textContent= new Date().toLocaleTimeString('ko-KR');
+
+    renderTable(currentTab);
+  } catch(e) {
+    console.error('로드 실패:', e);
+  }
+}
+
+function showTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderTable(tab);
+}
+
+function renderTable(tab) {
+  let data = [...allData];
+  if (tab === 'install') data.sort((a,b) => (b.installs||0)-(a.installs||0));
+  else if (tab === 'open') data.sort((a,b) => (b.opens||0)-(a.opens||0));
+  else if (tab === 'feedback') data = data.filter(a => (a.feedbacks||0) > 0).sort((a,b) => (b.feedbacks||0)-(a.feedbacks||0));
+  else data.sort((a,b) => ((b.installs||0)+(b.opens||0)) - ((a.installs||0)+(a.opens||0)));
+
+  const maxInst = Math.max(...data.map(a => a.installs||0), 1);
+  const tbody   = document.getElementById('tbody');
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty">데이터 없음 — 앱에서 이벤트를 보내주세요</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map((a, i) => {
+    const inst    = a.installs  || 0;
+    const opens   = a.opens     || 0;
+    const panels  = a.panels    || 0;
+    const briefs  = a.briefings || 0;
+    const fbs     = a.feedbacks || 0;
+    const ratio   = inst ? Math.round(opens/inst*100) : 0;
+    const barW    = inst ? Math.round(inst/maxInst*100) : 0;
+    const last    = a.last_seen ? new Date(a.last_seen).toLocaleDateString('ko-KR') : '—';
+    const fbBadge = fbs > 0 ? `<span class="tag-fb">${fbs}건</span>` : `<span style="color:#cbd5e1">0</span>`;
+
+    // APP_NAMES 매핑 (apps.json의 name 필드)
+    const nameMap = {
+      buup:'부업 트래커', jushik:'주식 위시리스트', coin:'코인 트래커',
+      'ai-money':'AI 수익화', startup:'창업 아이디어',
+      iphone:'아이폰 살까', galaxy:'갤럭시 살까', macbook:'맥북 살까',
+      'robot-vacuum':'로봇청소기 살까', car:'자동차 살까',
+      chatgpt:'ChatGPT 활용', claude:'Claude 활용', cursor:'Cursor 활용',
+      'ai-automation':'AI 자동화', 'ai-news':'AI 뉴스 트래커',
+      'japan-travel':'일본 여행', 'us-travel':'미국 여행',
+      'europe-travel':'유럽 여행', cruise:'크루즈 여행', jeju:'제주도',
+      soccer:'축구 정보', baseball:'야구 정보', gaming:'게임 위시리스트',
+      netflix:'OTT 트래커', movie:'영화 위시리스트',
+      english:'영어 공부', fitness:'운동 플래너', diet:'다이어트 플래너',
+      'dev-study':'개발 공부', certificate:'자격증 트래커',
+    };
+    const name = nameMap[a.app_id] || a.app_id;
+
+    return `<tr>
+      <td class="rank">${i+1}</td>
+      <td><div class="app-name">${name}</div><div class="app-id">${a.app_id}</div></td>
+      <td class="num num-blue">${inst.toLocaleString()}</td>
+      <td class="num num-green">${opens.toLocaleString()}</td>
+      <td class="num">${panels.toLocaleString()}</td>
+      <td class="num">${briefs.toLocaleString()}</td>
+      <td class="num">${fbBadge}</td>
+      <td>
+        <div class="bar-wrap">
+          <div class="bar-bg"><div class="bar" style="width:${barW}%"></div></div>
+          <span class="ratio">${ratio}%</span>
+        </div>
+      </td>
+      <td style="color:var(--gray);font-size:11px">${last}</td>
+    </tr>`;
+  }).join('');
+}
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>

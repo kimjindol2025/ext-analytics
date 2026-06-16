@@ -1,0 +1,12 @@
+{
+  "name": "ext-analytics",
+  "version": "1.0.0",
+  "language": "FreeLang v11",
+  "status": "in_progress",
+  "description": "Chrome Extension 실험 관리 대시보드 — 설치/사용/브리핑/피드백 트래킹",
+  "ports": [40310],
+  "entry": "app/server.fl",
+  "commands": {
+    "start": "pm2 start app/server.fl --name ext-analytics --interpreter node --interpreter-args /home/kimjin/freelang-v11/bootstrap.js"
+  }
+}

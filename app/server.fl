@@ -1,0 +1,101 @@
+(define PORT 40318)
+(define db {:type "sqlite" :path "/home/kimjin/kim/Desktop/kim/01_Active_Projects/ext-analytics/data/analytics.db"})
+
+;; ── DB 초기화 ─────────────────────────────────────────────────────────────────
+(defn init-db []
+  (db-exec db "CREATE TABLE IF NOT EXISTS events (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    app_id    TEXT NOT NULL,
+    event     TEXT NOT NULL,
+    session   TEXT DEFAULT '',
+    ts        INTEGER NOT NULL
+  )")
+  (db-exec db "CREATE INDEX IF NOT EXISTS idx_app ON events(app_id)")
+  (db-exec db "CREATE INDEX IF NOT EXISTS idx_ts  ON events(ts)"))
+
+(init-db)
+
+;; ── 이벤트 수신 ──────────────────────────────────────────────────────────────
+(server-post "/analytics/event"
+  (fn [$req]
+    (let [$body    (get $req "body")
+          $app_id  (get $body "app_id")
+          $event   (get $body "event")
+          $session (or (get $body "session") "")
+          $ts      (or (get $body "ts") 0)]
+      (if (or (nil? $app_id) (nil? $event))
+        (server-json {"ok" false "error" "app_id and event required"} 400)
+        (do
+          (db-exec db
+            "INSERT INTO events(app_id,event,session,ts) VALUES(?,?,?,?)"
+            [$app_id $event $session $ts])
+          (server-json {"ok" true}))))))
+
+;; ── 피드백 수신 ──────────────────────────────────────────────────────────────
+(server-post "/analytics/feedback"
+  (fn [$req]
+    (let [$body    (get $req "body")
+          $app_id  (get $body "app_id")
+          $message (or (get $body "message") "")
+          $ts      (current-time-ms)]
+      (if (nil? $app_id)
+        (server-json {"ok" false "error" "app_id required"} 400)
+        (do
+          (db-exec db
+            "INSERT INTO events(app_id,event,session,ts) VALUES(?,?,?,?)"
+            [$app_id "feedback" $message $ts])
+          (server-json {"ok" true}))))))
+
+;; ── 앱별 통계 헬퍼 ───────────────────────────────────────────────────────────
+(defn count-event [$app_id $evt]
+  (let [$rows (db-query db
+                "SELECT COUNT(*) as cnt FROM events WHERE app_id=? AND event=?"
+                [$app_id $evt])]
+    (or (get (first $rows) "cnt") 0)))
+
+(defn app-stats [$app_id]
+  (let [$last (first (db-query db
+                "SELECT ts FROM events WHERE app_id=? ORDER BY ts DESC LIMIT 1"
+                [$app_id]))]
+    {"app_id"    $app_id
+     "installs"  (count-event $app_id "install")
+     "opens"     (count-event $app_id "open")
+     "panels"    (count-event $app_id "panel")
+     "briefings" (count-event $app_id "briefing")
+     "feedbacks" (count-event $app_id "feedback")
+     "last_seen" (or (get $last "ts") 0)}))
+
+;; ── 대시보드 API ─────────────────────────────────────────────────────────────
+(server-get "/analytics/dashboard"
+  (fn [$req]
+    (let [$app-rows (db-query db "SELECT DISTINCT app_id FROM events ORDER BY app_id" [])
+          $apps     (map (fn [$r] (app-stats (get $r "app_id"))) $app-rows)
+          $total-ev (get (first (db-query db "SELECT COUNT(*) as cnt FROM events" [])) "cnt")]
+      (server-json
+        {"total_apps"   (length $app-rows)
+         "total_events" $total-ev
+         "all"          $apps}))))
+
+;; ── 앱 상세 ──────────────────────────────────────────────────────────────────
+(server-get "/analytics/apps/:id"
+  (fn [$req]
+    (let [$id      (get (get $req "params") "id")
+          $stats   (app-stats $id)
+          $recents (db-query db
+                    "SELECT event,session,ts FROM events WHERE app_id=? ORDER BY ts DESC LIMIT 30"
+                    [$id])]
+      (server-json (assoc $stats "recent" $recents)))))
+
+;; ── 헬스체크 ─────────────────────────────────────────────────────────────────
+(server-get "/health"
+  (fn [$req]
+    (let [$cnt (get (first (db-query db "SELECT COUNT(*) as cnt FROM events" [])) "cnt")]
+      (server-json {"ok" true "events" $cnt "port" PORT}))))
+
+;; ── 대시보드 UI ──────────────────────────────────────────────────────────────
+(server-get "/"
+  (fn [$req]
+    (server-html (file-read "/home/kimjin/kim/Desktop/kim/01_Active_Projects/ext-analytics/app/dashboard.html"))))
+
+(server-start PORT)
+(println (str "✅ ext-analytics 포트:" PORT))
